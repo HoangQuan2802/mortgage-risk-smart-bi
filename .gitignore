@@ -1,0 +1,29 @@
+# Python environment and caches
+.venv/
+__pycache__/
+*.pyc
+
+# Licensed data and everything derived from it must never be committed
+/data/
+/artifacts/
+*.parquet
+*.duckdb
+*.duckdb.wal
+*.zip
+
+# Secrets and local settings (the .example template is safe to share)
+.env
+.env.*
+!.env.example
+
+# Spark, dbt and log output
+spark-warehouse/
+metastore_db/
+spark-events/
+target/
+dbt_packages/
+logs/
+*.log
+
+# Private working notes, not part of the portfolio
+PROJECT_INSTRUCTIONS.md
