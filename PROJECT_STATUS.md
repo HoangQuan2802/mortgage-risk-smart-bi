@@ -1,8 +1,8 @@
 # MortgageRisk Smart BI — Project Status
 
-Status version: 0.2 (2026-12-22)
+Status version: 0.3 (2026-12-23)
 
-**Current state: Phase 1A IN_PROGRESS.** The development environment and a first Spark exercise are done. No Freddie Mac data has been acquired or inspected yet.
+**Current state: Phase 1A VERIFIED; Phase 1B NOT_STARTED.** The environment is set up, a first Spark exercise runs, and the 2025 origination data has been downloaded and inspected (see `docs/data_card.md`). No pipeline code exists yet.
 
 ## 1. Budget and phase gates
 
@@ -28,8 +28,9 @@ The total was raised from 35 hours to cover the Neo4j knowledge graph.
 | Cloud tracing (for example LangSmith) only with synthetic data | Agreed | Query results from licensed data must not leave the machine |
 | Streamlit chatbot as the demo interface (localhost) | Agreed | Easy to demonstrate |
 | Public repository content uses no licensed data | Agreed | Freddie Mac data terms |
+| Use 2025 originations only, loaded in two batches (Q1–Q2, then Q3–Q4) | Agreed | Focus is data warehouse, BI and AI agent skills, not modeling |
 
-No dataset size, cohort selection or benchmark outcome has been confirmed.
+Whether to add more years for performance experiments will be decided at 1E. No benchmark outcome exists yet.
 
 ## 3. Environment, data and contracts
 
@@ -43,16 +44,20 @@ No dataset size, cohort selection or benchmark outcome has been confirmed.
 | Docker | 29.10.1 (host), intended for Neo4j |
 | Neo4j, DuckDB, dbt, dbt-duckdb, LangGraph | Not installed for this project |
 | Official dataset | Freddie Mac Single-Family Loan-Level Dataset |
-| Release, terms of use, access and file receipt | Pending |
-| Data profiles, row counts, coverage, compression | Not measured |
-| Grain, Silver schema, partition layout, Gold and metric contracts | Pending data inspection |
+| Terms of use | Version effective November 2025 reviewed; local use only, no redistribution of data |
+| Files received | `historical_data_2025.zip`, downloaded 2026-12-23; checksum in the data card |
+| Rows | 1,089,512 loans; 11,335,540 loan-months; about 1.46 GB raw text |
+| Field counts | 31 (origination) and 35 (performance), matching the July 2026 file layout |
+| Coverage, codes, compression | Not measured |
+| Grain | Proposed: one loan; one loan-month. Key uniqueness not yet verified |
+| Silver schema, partition layout, Gold and metric contracts | Pending |
 | LLM provider and data permissions | Pending Phase 2 |
 
 ## 4. Task tracker
 
 | ID | Task | Hours planned | State | Evidence / expected output |
 |---|---|---:|---|---|
-| 1A | Setup, data feasibility, small RDD exercise | 3 | IN_PROGRESS | Done: environment, `requirements.txt`, `exercises/01_rdd_basics.py`. Pending: data access, terms review, sample download, data card |
+| 1A | Setup, data feasibility, small RDD exercise | 3 | VERIFIED | `requirements.txt`, `exercises/01_rdd_basics.py`, `docs/data_card.md` |
 | 1B | Bronze ingestion, manifest, replay-safe intake | 3.5 | NOT_STARTED | Pipeline modules and reconciliation |
 | 1C | Silver cleaning, joins, windows, temporal features | 4 | NOT_STARTED | Curated Parquet, contract and temporal checks |
 | 1D | dbt-duckdb Gold, marts, tests and docs | 4 | NOT_STARTED | dbt build results, lineage, metric contract |
@@ -83,17 +88,18 @@ None created. Mock-only outcomes will never be reported as live LLM accuracy.
 
 ## 7. Repository files and publication status
 
-- Tracked: `.gitignore`, `requirements.txt`, `exercises/01_rdd_basics.py`, `PROJECT_STATUS.md`.
+- Files: `.gitignore`, `requirements.txt`, `exercises/01_rdd_basics.py`, `docs/data_card.md`, `PROJECT_STATUS.md`.
 - Excluded on purpose: the private project instructions file, the virtual environment, data and secrets.
-- Remote: GitHub publication planned as a private repository; switch to public only after a Phase 1 review.
+- Remote: pushed to GitHub (`HoangQuan2802/mortgage-risk-smart-bi`), intended to stay private until a Phase 1 review.
 
 ## 8. Open risks
 
-1. Freddie Mac terms must be read before downloading, publishing or sending anything derived from the data to an external service.
+1. Freddie Mac terms forbid giving the data or derived products to third parties; public research results must be non-commercial and must not allow the data to be recreated. Review before making the repository public.
 2. Source schemas, codes, coverage and grain must be validated before freezing Silver and metric definitions.
 3. WSL currently receives about half of the host RAM; raise the limit only if a workload needs it.
 4. Replay and partition overwrite logic must not lose or duplicate data.
-5. The sample data is small enough for single-machine tools; Spark usage is a learning goal and must be described as local mode, not a cluster.
+5. The data is small enough for single-machine tools; Spark usage is a learning goal and must be described as local mode, not a cluster.
+6. 2025 loans have short histories, so delinquency cases may be rare; synthetic fixtures must cover them.
 
 ## 9. CV checkpoints
 
@@ -104,4 +110,4 @@ None created. Mock-only outcomes will never be reported as live LLM accuracy.
 
 ## 10. Exact next step
 
-Register for the Freddie Mac loan-level dataset through the official site, read the dataset-specific terms of use, and download one sample year. Then record the release, file names, sizes and schema, and write a short data card.
+Phase 1B: define explicit schemas for both file types from the official layout, then read batch 1 (2025 Q1 and Q2) with PySpark and write Bronze Parquet with load metadata. Check that output row counts equal the source row counts.
