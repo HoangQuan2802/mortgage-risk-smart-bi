@@ -1,8 +1,8 @@
 # MortgageRisk Smart BI — Project Status
 
-Status version: 0.3 (2026-12-23)
+Status version: 0.4 (2026-12-24)
 
-**Current state: Phase 1A VERIFIED; Phase 1B NOT_STARTED.** The environment is set up, a first Spark exercise runs, and the 2025 origination data has been downloaded and inspected (see `docs/data_card.md`). No pipeline code exists yet.
+**Current state: Phase 1B VERIFIED; Phase 1C NOT_STARTED.** All four 2025 quarters are loaded into Bronze Parquet with row counts reconciled and a load manifest. No Silver, Gold or agent code exists yet.
 
 ## 1. Budget and phase gates
 
@@ -48,7 +48,9 @@ Whether to add more years for performance experiments will be decided at 1E. No 
 | Files received | `historical_data_2025.zip`, downloaded 2026-12-23; checksum in the data card |
 | Rows | 1,089,512 loans; 11,335,540 loan-months; about 1.46 GB raw text |
 | Field counts | 31 (origination) and 35 (performance), matching the July 2026 file layout |
-| Coverage, codes, compression | Not measured |
+| Bronze layer | `data/bronze/<orig or perf>/origination_vintage=<quarter>/`, Snappy Parquet, all source columns as strings plus lineage columns; 150 MB on disk |
+| Load manifest | `artifacts/manifests/bronze.json` (local, ignored by Git): status, SHA-256, row counts, timestamps per file type and quarter |
+| Coverage and codes | Not measured |
 | Grain | Proposed: one loan; one loan-month. Key uniqueness not yet verified |
 | Silver schema, partition layout, Gold and metric contracts | Pending |
 | LLM provider and data permissions | Pending Phase 2 |
@@ -58,7 +60,7 @@ Whether to add more years for performance experiments will be decided at 1E. No 
 | ID | Task | Hours planned | State | Evidence / expected output |
 |---|---|---:|---|---|
 | 1A | Setup, data feasibility, small RDD exercise | 3 | VERIFIED | `requirements.txt`, `exercises/01_rdd_basics.py`, `docs/data_card.md` |
-| 1B | Bronze ingestion, manifest, replay-safe intake | 3.5 | NOT_STARTED | Pipeline modules and reconciliation |
+| 1B | Bronze ingestion, manifest, replay-safe intake | 3.5 | VERIFIED | `src/mortgage_risk/pipeline/` (`schemas.py`, `ingestion.py`, `bronze.py`, `manifest.py`) |
 | 1C | Silver cleaning, joins, windows, temporal features | 4 | NOT_STARTED | Curated Parquet, contract and temporal checks |
 | 1D | dbt-duckdb Gold, marts, tests and docs | 4 | NOT_STARTED | dbt build results, lineage, metric contract |
 | 1E | Three controlled performance experiments | 4 | NOT_STARTED | Benchmark report with plans and Spark UI evidence |
@@ -78,7 +80,11 @@ States: NOT_STARTED, IN_PROGRESS, BLOCKED, VERIFIED, DEFERRED. Nothing is marked
 | EXP-A | Text versus Parquet | Not measured | NOT_STARTED |
 | EXP-B | Partitioned versus unpartitioned reads | Not measured | NOT_STARTED |
 | EXP-C | Join and shuffle strategy | Not measured | NOT_STARTED |
-| Pipeline, model and agent checks | | Not executed | NOT_STARTED |
+| Bronze reconciliation | Source line count versus Parquet rows, 8 files | All match: 1,089,512 origination and 11,335,540 performance rows; 0 malformed rows | VERIFIED |
+| Bronze replay | Reload of 2025 Q3, then batch 2 rerun with an unchanged source | No duplicate rows, other quarters untouched; rerun skipped | VERIFIED |
+| Manifest behaviour (synthetic files) | Rerun, forced reload, changed source, missing completion marker, row count mismatch, retry | Behaved as designed; run manually, no automated test in the repository | Checked manually |
+| Raw text versus Bronze size | All four quarters | About 1.46 GB text to 150 MB Parquet (includes added lineage columns); speed not measured | Measured |
+| Silver, model and agent checks | | Not executed | NOT_STARTED |
 
 Observation from Exercise 01 (Spark UI): four jobs; the RDD `reduceByKey` job has two stages separated by a shuffle. The DataFrame plan shown by `explain()` is the initial AQE plan; the final executed plan has not been inspected yet.
 
@@ -88,7 +94,7 @@ None created. Mock-only outcomes will never be reported as live LLM accuracy.
 
 ## 7. Repository files and publication status
 
-- Files: `.gitignore`, `requirements.txt`, `exercises/01_rdd_basics.py`, `docs/data_card.md`, `PROJECT_STATUS.md`.
+- Files: `.gitignore`, `requirements.txt`, `exercises/01_rdd_basics.py`, `docs/data_card.md`, `src/mortgage_risk/` (package and pipeline modules), `PROJECT_STATUS.md`.
 - Excluded on purpose: the private project instructions file, the virtual environment, data and secrets.
 - Remote: pushed to GitHub (`HoangQuan2802/mortgage-risk-smart-bi`), intended to stay private until a Phase 1 review.
 
@@ -97,7 +103,7 @@ None created. Mock-only outcomes will never be reported as live LLM accuracy.
 1. Freddie Mac terms forbid giving the data or derived products to third parties; public research results must be non-commercial and must not allow the data to be recreated. Review before making the repository public.
 2. Source schemas, codes, coverage and grain must be validated before freezing Silver and metric definitions.
 3. WSL currently receives about half of the host RAM; raise the limit only if a workload needs it.
-4. Replay and partition overwrite logic must not lose or duplicate data.
+4. A load that fails halfway can leave that quarter's Bronze folder incomplete (no staging folder); the manifest marks it failed and it must be rerun before downstream use. The manifest supports one pipeline run at a time.
 5. The data is small enough for single-machine tools; Spark usage is a learning goal and must be described as local mode, not a cluster.
 6. 2025 loans have short histories, so delinquency cases may be rare; synthetic fixtures must cover them.
 
@@ -110,4 +116,4 @@ None created. Mock-only outcomes will never be reported as live LLM accuracy.
 
 ## 10. Exact next step
 
-Phase 1B: define explicit schemas for both file types from the official layout, then read batch 1 (2025 Q1 and Q2) with PySpark and write Bronze Parquet with load metadata. Check that output row counts equal the source row counts.
+Phase 1C: profile Bronze (key uniqueness, missing-value codes, delinquency status values, reporting period range), then define the Silver contract before writing any transformation.
