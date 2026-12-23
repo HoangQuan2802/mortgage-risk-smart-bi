@@ -7,8 +7,11 @@ Run from the project root (with the virtual environment activated):
 Output layout (one folder per file type and origination quarter):
     data/bronze/<orig|perf>/origination_vintage=<quarter>/part-*.parquet
 
-Running the same quarter again replaces only that quarter's folder, so a rerun
-never duplicates rows and never touches other quarters.
+Every load is recorded in a manifest. A quarter whose source file has not
+changed since its last successful load is skipped (use --force to reload it).
+A reload replaces only that quarter's folder, so it never duplicates rows and
+never touches other quarters. If a load fails halfway, that folder may be
+incomplete; the manifest marks it "failed" and the next run loads it again.
 """
 
 import argparse
@@ -19,6 +22,13 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
 from mortgage_risk.pipeline.ingestion import build_session, read_raw
+from mortgage_risk.pipeline.manifest import (
+    file_sha256,
+    is_up_to_date,
+    load_manifest,
+    save_manifest,
+    utc_now,
+)
 from mortgage_risk.pipeline.schemas import CORRUPT_COLUMN, RAW_FILE_TYPES
 
 SOURCE_RELEASE = "historical_data_2025"
@@ -91,6 +101,61 @@ def write_bronze(
     return totals["rows"], totals["corrupt"]
 
 
+def load_one(
+    spark: SparkSession,
+    args: argparse.Namespace,
+    file_type: str,
+    quarter: str,
+) -> None:
+    """Load one file unless it is already loaded, and record the outcome.
+
+    Args:
+        spark: Active session.
+        args: Command-line options.
+        file_type: "orig" or "perf".
+        quarter: For example 2025Q1.
+    """
+    raw_path = args.raw_dir / f"{file_type}_{quarter}.txt"
+    # "name=value" folders let Spark and DuckDB read the quarter back as a
+    # column and skip folders that a query does not need.
+    output_path = args.bronze_dir / file_type / f"origination_vintage={quarter}"
+    key = f"{file_type}/{quarter}"
+
+    manifest = load_manifest(args.manifest)
+    checksum = file_sha256(raw_path)
+    if not args.force and is_up_to_date(manifest.get(key), checksum, output_path):
+        print(f"SKIP {file_type} {quarter}: source unchanged, already loaded")
+        return
+
+    entry = {
+        "status": "running",
+        "batch_id": args.batch_id,
+        "source_file": raw_path.name,
+        "source_sha256": checksum,
+        "output_path": str(output_path),
+        "started_at": utc_now(),
+    }
+    manifest[key] = entry
+    # Saved before writing: a crash leaves "running", which is never trusted.
+    save_manifest(args.manifest, manifest)
+
+    try:
+        rows, corrupt = write_bronze(
+            spark, raw_path, RAW_FILE_TYPES[file_type], output_path, args.batch_id
+        )
+    except Exception as error:
+        # Only the error type: Spark messages can quote rows of licensed data.
+        entry.update(status="failed", error=type(error).__name__, finished_at=utc_now())
+        save_manifest(args.manifest, manifest)
+        raise
+
+    entry.update(
+        status="succeeded", rows=rows, corrupt_rows=corrupt, finished_at=utc_now()
+    )
+    save_manifest(args.manifest, manifest)
+    print(f"OK {file_type} {quarter}: rows={rows:,} corrupt={corrupt:,}")
+
+
 def main() -> None:
     """Load the origination and performance files of the requested quarters."""
     parser = argparse.ArgumentParser(description="Load raw files into Bronze.")
@@ -98,20 +163,17 @@ def main() -> None:
     parser.add_argument("--batch-id", required=True, help="for example batch1")
     parser.add_argument("--raw-dir", default="data/raw/2025/txt", type=Path)
     parser.add_argument("--bronze-dir", default="data/bronze", type=Path)
+    parser.add_argument(
+        "--manifest", default="artifacts/manifests/bronze.json", type=Path
+    )
+    parser.add_argument("--force", action="store_true", help="reload even if unchanged")
     args = parser.parse_args()
 
     spark = build_session()
     try:
         for quarter in args.quarters:
-            for file_type, columns in RAW_FILE_TYPES.items():
-                raw_path = args.raw_dir / f"{file_type}_{quarter}.txt"
-                # "name=value" folders let Spark and DuckDB read the quarter
-                # back as a column and skip folders that a query does not need.
-                output_path = args.bronze_dir / file_type / f"origination_vintage={quarter}"
-                rows, corrupt = write_bronze(
-                    spark, raw_path, columns, output_path, args.batch_id
-                )
-                print(f"OK {file_type} {quarter}: rows={rows:,} corrupt={corrupt:,}")
+            for file_type in RAW_FILE_TYPES:
+                load_one(spark, args, file_type, quarter)
     finally:
         spark.stop()
 
