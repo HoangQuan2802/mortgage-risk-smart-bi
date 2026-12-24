@@ -80,3 +80,24 @@ def save_result(name: str, result: dict) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, indent=2), encoding="utf-8")
     return path
+
+
+def build_benchmark_session() -> SparkSession:
+    """Create the Spark session used by all experiments.
+
+    Vectored reads of Parquet are switched off because with them Spark's
+    "input bytes" metric misses most of what is read from Parquet files. In our
+    check, query results and run times stayed the same; only the metric changed.
+
+    Returns:
+        A local SparkSession with the same resources as the pipeline.
+    """
+    spark = (
+        SparkSession.builder.master("local[*]")
+        .appName("benchmark")
+        .config("spark.driver.memory", "4g")
+        .config("spark.hadoop.parquet.hadoop.vectored.io.enabled", "false")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("WARN")
+    return spark

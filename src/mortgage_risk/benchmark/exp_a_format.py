@@ -13,8 +13,13 @@ from pathlib import Path
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
-from mortgage_risk.benchmark.common import folder_mb, measure, save_result
-from mortgage_risk.pipeline.ingestion import build_session, read_raw
+from mortgage_risk.benchmark.common import (
+    build_benchmark_session,
+    folder_mb,
+    measure,
+    save_result,
+)
+from mortgage_risk.pipeline.ingestion import read_raw
 from mortgage_risk.pipeline.schemas import PERFORMANCE_COLUMNS
 
 
@@ -46,7 +51,7 @@ def main() -> None:
     text_files = sorted(args.raw_dir.glob("perf_*.txt"))
     parquet_dir = args.bronze_dir / "perf"
 
-    spark = build_session()
+    spark = build_benchmark_session()
     try:
         inputs = {
             # read_raw takes one path; union the quarters into one DataFrame.
