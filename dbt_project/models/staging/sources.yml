@@ -1,0 +1,14 @@
+version: 2
+
+sources:
+  # Parquet files written by the PySpark Silver jobs. {name} is the table name.
+  # hive_partitioning turns "origination_vintage=..." folders into a column.
+  - name: silver
+    config:
+      meta:
+        external_location: "read_parquet('data/silver/{name}/*/*.parquet', hive_partitioning = true)"
+    tables:
+      - name: loans
+        description: One row per loan (Silver).
+      - name: monthly
+        description: One row per loan and reporting month (Silver).

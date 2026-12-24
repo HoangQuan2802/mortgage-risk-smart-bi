@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: stg_loans
+    description: Loan attributes at origination. Grain is one loan.
+    columns:
+      - name: loan_id
+        data_tests: [unique, not_null]
+      - name: property_state
+        data_tests: [not_null]
+
+  - name: stg_monthly
+    description: Monthly performance. Grain is one loan and reporting month.
+    columns:
+      - name: loan_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_loans')
+                field: loan_id
+      - name: reporting_month
+        data_tests: [not_null]

@@ -1,0 +1,9 @@
+# Connection settings. No secrets: DuckDB is a local file.
+mortgage_risk:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      # Relative to the folder dbt is run from (the repository root).
+      path: data/warehouse.duckdb
+      threads: 4
