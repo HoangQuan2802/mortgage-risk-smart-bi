@@ -1,15 +1,15 @@
 # MortgageRisk Smart BI — Project Status
 
-Status version: 0.7 (2026-12-25)
+Status version: 0.8 (2026-12-25)
 
-**Current state: Phase 1E VERIFIED; Phase 1F NOT_STARTED.** The data platform runs from raw files to a tested Gold star schema, and three performance experiments are reported. No agent code exists yet.
+**Current state: Phase 1 complete; Phase 2A IN_PROGRESS.** The data platform runs from raw files to a tested Gold star schema, with performance experiments and a README. No knowledge graph or agent code exists yet.
 
 ## 1. Budget and phase gates
 
 | Phase | Planned active hours | Actual active hours | Gate |
 |---|---:|---:|---|
-| 1 — Big Data Processing and Governed Analytics | 22 | Not tracked yet | IN_PROGRESS |
-| 2 — Knowledge Graph and Agentic Text-to-SQL | 15–16 | 0 | NOT_STARTED |
+| 1 — Big Data Processing and Governed Analytics | 22 | Not tracked | VERIFIED |
+| 2 — Knowledge Graph and Agentic Text-to-SQL | 15–16 | Not tracked | IN_PROGRESS |
 | Total | about 37–38 | Not tracked yet | |
 
 The total was raised from 35 hours to cover the Neo4j knowledge graph.
@@ -18,7 +18,9 @@ The total was raised from 35 hours to cover the Neo4j knowledge graph.
 
 | Decision | Status | Rationale |
 |---|---|---|
-| Two independently deliverable phases with a CV update after each | Agreed | Show data and analytics engineering before the AI milestone |
+| Two independently deliverable phases | Agreed | Show data and analytics engineering before the AI milestone |
+| No separate Phase 1 CV file (`docs/cv_phase_1.md`) | Agreed | Not needed now; verified figures are in the README and benchmark report |
+| Keep the personal email in the commit history when the repository becomes public | Agreed | Owner's choice |
 | Develop in WSL2 (Ubuntu), not native Windows | Agreed | Avoids the unofficial `winutils.exe` dependency and is closer to Linux production |
 | PySpark owns Bronze/Silver processing | Agreed | Core Spark learning goal |
 | dbt Core + dbt-duckdb owns Gold models and metrics | Agreed | SQL modeling, tests, metadata and lineage |
@@ -71,8 +73,8 @@ The experiments used the 2025 data only; more years remain optional. Results are
 | 1C | Silver cleaning, joins, windows, temporal features | 4 | VERIFIED | `data_profile.py`, `silver_loans.py`, `silver_monthly.py`, `tests/test_silver_monthly.py` |
 | 1D | dbt-duckdb Gold, marts, tests and docs | 4 | VERIFIED | `dbt_project/`, `docs/metric_contract.md` |
 | 1E | Three controlled performance experiments | 4 | VERIFIED | `src/mortgage_risk/benchmark/`, `docs/benchmark_report.md` |
-| 1F | Phase 1 release review and CV update | 1.5 | NOT_STARTED | README, `docs/cv_phase_1.md` |
-| 2A | Neo4j knowledge graph and metric catalog | 4 | NOT_STARTED | Graph built from dbt metadata and approved metrics |
+| 1F | Phase 1 release review and README | 1.5 | VERIFIED | `README.md`, `docs/images/lineage.png`; scan of tracked files and history found no data, secrets or personal paths |
+| 2A | Neo4j knowledge graph and metric catalog | 4 | IN_PROGRESS | Graph built from dbt metadata and approved metrics |
 | 2B | LangGraph workflow and SQL guardrails | 5 | NOT_STARTED | Agent and safety checks |
 | 2C | Evaluation (about 20 questions) and improvement loop | 3 | NOT_STARTED | Evaluation report |
 | 2D | Streamlit chatbot, documentation, final CV | 3 | NOT_STARTED | Demo, `docs/cv_final.md` |
@@ -127,9 +129,9 @@ dbt artifacts (`manifest.json`, `catalog.json`) are generated locally in `dbt_pr
 
 | Milestone | Expected file | Verified claims | State |
 |---|---|---|---|
-| Phase 1 | `docs/cv_phase_1.md` | None yet | NOT_STARTED |
+| Phase 1 | `docs/cv_phase_1.md` | None | DEFERRED |
 | Phase 2 | `docs/cv_final.md` | None yet | NOT_STARTED |
 
 ## 10. Exact next step
 
-Phase 1F: release review (no licensed data, secrets or personal paths in the repository), README with architecture and lineage, and `docs/cv_phase_1.md`.
+Phase 2A: run Neo4j locally with Docker, then load tables, columns, join paths and the eight metrics from the dbt artifacts and the metric contract.
