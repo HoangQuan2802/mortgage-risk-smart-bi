@@ -49,15 +49,48 @@ Every origination row has 31 fields and every performance row has 35 fields, whi
 | Origination | Classic FICO (1), Original DTI (10), Original UPB (11), Original LTV (12), Property State (17), Loan Identifier (20) |
 | Performance | Loan Identifier (1), Period (2), Current Actual UPB (3), Current Loan Delinquency Status (4) |
 
+## Profiling results
+
+- Keys: `loan_id` is unique (1,089,512 loans); `(loan_id, reporting month)` is unique (11,335,540 rows); no empty keys.
+- Relationship: every monthly row has an origination row. 125 loans have no monthly row yet.
+- The quarter inside each loan identifier matches the quarter of its file.
+- Reporting months run from January 2025 to June 2026.
+
+### Delinquency status
+
+Meanings follow the [General User Guide](https://www.freddiemac.com/fmac-resources/research/pdf/user_guide.pdf), Release 48 (October 2026): `00` current or under 30 days, `01` 30–59 days, `02` 60–89 days and so on; `RA` REO acquisition; `XX` not available.
+
+| Measure | Loan-months |
+|---|---:|
+| `XX` (not available) | 337,239 |
+| `RA` | 64 |
+| 30 days or more past due | 59,369 (about 0.54% of rows with a numeric status) |
+| 90 days or more past due | 9,006 (about 0.08%) |
+
+- All `XX` rows have loan age 0 and are dated before the first payment month (earliest: September 2025).
+- Another 624,650 rows before the first payment month are reported as `00`. The guide notes that for periods up to September 2025, `00` could also mean "before the first payment date". Whether such rows belong in a delinquency denominator is a Gold-layer metric decision.
+- These are shares of loan-months, not rates of loans.
+
+### "Not available" codes
+
+Converted to NULL in Silver, per column, as documented in the guide: `9999` (credit score); `999` (LTV, CLTV, DTI, mortgage insurance); `99` (units, borrowers, property type); `9` (loan purpose, occupancy, channel, first-time buyer). In the data, 422 loans lack a credit score and 13 lack a DTI ratio.
+
+## Silver tables
+
+| Table | Grain | Content |
+|---|---|---|
+| `silver/loans` | one loan | Typed origination attributes |
+| `silver/monthly` | one loan and reporting month | Typed balances and status, explicit flags (unknown, REO, terminated, before first payment) and past-only history columns |
+
 ## Not yet verified
 
-- Uniqueness of the loan identifier and of (loan identifier, period).
-- Reporting period coverage (the provider states performance through June 2026).
-- Sentinel values, missing codes and delinquency status codes.
-- Frequency of delinquent loans.
+- Meaning and counts of zero balance codes in business metrics.
+- Estimated loan-to-value is not used.
 
 ## Known limitations
 
-- Recent originations have short histories (about 10 monthly rows per loan on average), so serious delinquency is expected to be rare and long-horizon vintage comparisons are not possible.
+- Current actual UPB is rounded to the nearest USD 1,000 for loans aged six months or less (unmodified loans with a balance above USD 500), according to the guide. This affects balance metrics on such recent data.
+
+- Recent originations have short histories (about 10 monthly rows per loan on average), so serious delinquency is rare and long-horizon vintage comparisons are not possible.
 - About 1.46 GB of raw text is enough to build the pipeline and warehouse, but small for performance experiments on a machine with 15 GiB available to WSL.
 - Temporal delinquency logic will be checked with synthetic fixtures that cover the cases the real data may lack.

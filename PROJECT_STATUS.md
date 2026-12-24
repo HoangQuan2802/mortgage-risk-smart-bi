@@ -1,8 +1,8 @@
 # MortgageRisk Smart BI — Project Status
 
-Status version: 0.4 (2026-12-24)
+Status version: 0.5 (2026-12-24)
 
-**Current state: Phase 1B VERIFIED; Phase 1C NOT_STARTED.** All four 2025 quarters are loaded into Bronze Parquet with row counts reconciled and a load manifest. No Silver, Gold or agent code exists yet.
+**Current state: Phase 1C VERIFIED; Phase 1D NOT_STARTED.** All four 2025 quarters are loaded into Bronze and Silver with row counts reconciled. No Gold or agent code exists yet.
 
 ## 1. Budget and phase gates
 
@@ -28,6 +28,8 @@ The total was raised from 35 hours to cover the Neo4j knowledge graph.
 | Cloud tracing (for example LangSmith) only with synthetic data | Agreed | Query results from licensed data must not leave the machine |
 | Streamlit chatbot as the demo interface (localhost) | Agreed | Easy to demonstrate |
 | Public repository content uses no licensed data | Agreed | Freddie Mac data terms |
+| Silver states what the source says; labels, thresholds (30+, 90+) and metrics belong to Gold | Agreed | Business definitions stay in tested, documented dbt models |
+| Silver and Bronze folders are split by origination quarter, not reporting year | Agreed; to be measured at 1E | Safe vintage-level replay; queries by reporting month read all four folders |
 | Use 2025 originations only, loaded in two batches (Q1–Q2, then Q3–Q4) | Agreed | Focus is data warehouse, BI and AI agent skills, not modeling |
 
 Whether to add more years for performance experiments will be decided at 1E. No benchmark outcome exists yet.
@@ -50,9 +52,10 @@ Whether to add more years for performance experiments will be decided at 1E. No 
 | Field counts | 31 (origination) and 35 (performance), matching the July 2026 file layout |
 | Bronze layer | `data/bronze/<orig or perf>/origination_vintage=<quarter>/`, Snappy Parquet, all source columns as strings plus lineage columns; 150 MB on disk |
 | Load manifest | `artifacts/manifests/bronze.json` (local, ignored by Git): status, SHA-256, row counts, timestamps per file type and quarter |
-| Coverage and codes | Not measured |
-| Grain | Proposed: one loan; one loan-month. Key uniqueness not yet verified |
-| Silver schema, partition layout, Gold and metric contracts | Pending |
+| Coverage and codes | Reporting months 2025-01 to 2026-06; codes profiled (see data card) |
+| Grain | Verified unique: one row per loan; one row per loan and month |
+| Silver layer | `data/silver/loans` (16 MB) and `data/silver/monthly` (62 MB), by origination quarter |
+| Gold and metric contracts | Pending |
 | LLM provider and data permissions | Pending Phase 2 |
 
 ## 4. Task tracker
@@ -61,7 +64,7 @@ Whether to add more years for performance experiments will be decided at 1E. No 
 |---|---|---:|---|---|
 | 1A | Setup, data feasibility, small RDD exercise | 3 | VERIFIED | `requirements.txt`, `exercises/01_rdd_basics.py`, `docs/data_card.md` |
 | 1B | Bronze ingestion, manifest, replay-safe intake | 3.5 | VERIFIED | `src/mortgage_risk/pipeline/` (`schemas.py`, `ingestion.py`, `bronze.py`, `manifest.py`) |
-| 1C | Silver cleaning, joins, windows, temporal features | 4 | NOT_STARTED | Curated Parquet, contract and temporal checks |
+| 1C | Silver cleaning, joins, windows, temporal features | 4 | VERIFIED | `data_profile.py`, `silver_loans.py`, `silver_monthly.py`, `tests/test_silver_monthly.py` |
 | 1D | dbt-duckdb Gold, marts, tests and docs | 4 | NOT_STARTED | dbt build results, lineage, metric contract |
 | 1E | Three controlled performance experiments | 4 | NOT_STARTED | Benchmark report with plans and Spark UI evidence |
 | 1F | Phase 1 release review and CV update | 1.5 | NOT_STARTED | README, `docs/cv_phase_1.md` |
@@ -84,7 +87,12 @@ States: NOT_STARTED, IN_PROGRESS, BLOCKED, VERIFIED, DEFERRED. Nothing is marked
 | Bronze replay | Reload of 2025 Q3, then batch 2 rerun with an unchanged source | No duplicate rows, other quarters untouched; rerun skipped | VERIFIED |
 | Manifest behaviour (synthetic files) | Rerun, forced reload, changed source, missing completion marker, row count mismatch, retry | Behaved as designed; run manually, no automated test in the repository | Checked manually |
 | Raw text versus Bronze size | All four quarters | About 1.46 GB text to 150 MB Parquet (includes added lineage columns); speed not measured | Measured |
-| Silver, model and agent checks | | Not executed | NOT_STARTED |
+| Bronze profile | Key uniqueness, relationships, codes, ranges | Keys unique; 0 orphan rows; 125 loans without monthly rows | VERIFIED |
+| Silver reconciliation | Silver rows versus Bronze manifest, 8 loads | All match | VERIFIED |
+| Silver window logic | `python -m pytest`, synthetic history | 6 passed | VERIFIED |
+| Gold model and agent checks | | Not executed | NOT_STARTED |
+
+Open evidence gap: the Spark execution plan of the Silver jobs has not been captured; planned for 1E.
 
 Observation from Exercise 01 (Spark UI): four jobs; the RDD `reduceByKey` job has two stages separated by a shuffle. The DataFrame plan shown by `explain()` is the initial AQE plan; the final executed plan has not been inspected yet.
 
@@ -94,18 +102,18 @@ None created. Mock-only outcomes will never be reported as live LLM accuracy.
 
 ## 7. Repository files and publication status
 
-- Files: `.gitignore`, `requirements.txt`, `exercises/01_rdd_basics.py`, `docs/data_card.md`, `src/mortgage_risk/` (package and pipeline modules), `PROJECT_STATUS.md`.
+- Files: `.gitignore`, `requirements.txt`, `pytest.ini`, `exercises/01_rdd_basics.py`, `docs/data_card.md`, `src/mortgage_risk/` (package and pipeline modules), `tests/test_silver_monthly.py`, `PROJECT_STATUS.md`.
 - Excluded on purpose: the private project instructions file, the virtual environment, data and secrets.
 - Remote: pushed to GitHub (`HoangQuan2802/mortgage-risk-smart-bi`), intended to stay private until a Phase 1 review.
 
 ## 8. Open risks
 
 1. Freddie Mac terms forbid giving the data or derived products to third parties; public research results must be non-commercial and must not allow the data to be recreated. Review before making the repository public.
-2. Source schemas, codes, coverage and grain must be validated before freezing Silver and metric definitions.
+2. Metric definitions must handle unknown (`XX`), REO, terminated and before-first-payment rows explicitly. Balances of loans aged six months or less are rounded to USD 1,000 by the provider.
 3. WSL currently receives about half of the host RAM; raise the limit only if a workload needs it.
 4. A load that fails halfway can leave that quarter's Bronze folder incomplete (no staging folder); the manifest marks it failed and it must be rerun before downstream use. The manifest supports one pipeline run at a time.
 5. The data is small enough for single-machine tools; Spark usage is a learning goal and must be described as local mode, not a cluster.
-6. 2025 loans have short histories, so delinquency cases may be rare; synthetic fixtures must cover them.
+6. 2025 loans have short histories, so delinquency cases are rare (about 0.54% of loan-months at 30+ days); synthetic fixtures must cover them.
 
 ## 9. CV checkpoints
 
@@ -116,4 +124,4 @@ None created. Mock-only outcomes will never be reported as live LLM accuracy.
 
 ## 10. Exact next step
 
-Phase 1C: profile Bronze (key uniqueness, missing-value codes, delinquency status values, reporting period range), then define the Silver contract before writing any transformation.
+Phase 1D: install dbt-duckdb, write the metric contract (about six metrics), then build staging models over the Silver Parquet files, the star schema and the marts with tests.
