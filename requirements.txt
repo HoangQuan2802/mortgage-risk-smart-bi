@@ -3,3 +3,10 @@
 pyspark==4.1.4
 # pytest: runs the tests in tests/.
 pytest>=8
+
+# dbt: builds, tests and documents the Gold layer.
+dbt-core==1.12.8
+# Adapter that lets dbt run on DuckDB.
+dbt-duckdb==1.12.0
+# DuckDB engine. Kept on 1.x because 2.0 is a new major version.
+duckdb==1.5.6
