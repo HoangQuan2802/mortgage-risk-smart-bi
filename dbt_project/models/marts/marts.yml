@@ -41,3 +41,13 @@ models:
               arguments:
                 to: ref('dim_geography')
                 field: state_code
+
+  - name: mart_monthly_credit_risk
+    description: >
+      Additive metric components by reporting month, state, vintage, loan
+      purpose, credit score band and LTV band.
+    columns:
+      - name: reporting_month
+        data_tests: [not_null]
+      - name: state_code
+        data_tests: [not_null]
