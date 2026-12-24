@@ -58,6 +58,39 @@ Credit score and LTV bands are project conventions.
 - In early 2025, later quarters are not yet originated, so trends partly reflect portfolio growth.
 - UPB of loans aged six months or less is rounded to USD 1,000 by the provider.
 
+## Where to query
+
+| Object | Use it for |
+|---|---|
+| `mart_monthly_credit_risk` | Every metric above by any dimension above. It stores additive numerators and denominators. |
+| `fact_monthly_performance` with `dim_loan` | Only questions the mart cannot answer. |
+
 ## Verified example SQL
 
-To be added after the Gold models exist.
+Each metric below was run on the mart for June 2026 and matched an independently written query on the fact table.
+
+| Metric | SELECT expression on the mart |
+|---|---|
+| `active_loan_count` | `sum(active_loans)` |
+| `outstanding_upb` | `sum(active_upb)` |
+| `weighted_avg_interest_rate` | `sum(rate_times_upb) / nullif(sum(rate_upb), 0)` |
+| `dpd30_rate` | `sum(dpd30_loans) / nullif(sum(eligible_loans), 0)` |
+| `dpd90_rate` | `sum(dpd90_loans) / nullif(sum(eligible_loans), 0)` |
+| `dpd90_upb_rate` | `sum(dpd90_upb) / nullif(sum(eligible_upb), 0)` |
+| `roll_rate_30_to_60` | `sum(roll_30_to_60_loans) / nullif(sum(roll_30_base_loans), 0)` |
+| `payoff_rate` | `sum(payoff_loans) / nullif(sum(payoff_base_loans), 0)` |
+
+Always filter to one reporting month, or group by it:
+
+```sql
+-- 30+ delinquency rate in California for June 2026.
+select sum(m.dpd30_loans) / nullif(sum(m.eligible_loans), 0) as dpd30_rate
+from mart_monthly_credit_risk as m
+join dim_geography as g using (state_code)
+where g.state_name = 'California'
+  and m.reporting_month = date '2026-06-01';
+```
+
+## Small denominators
+
+Some rates rest on very few loans (for example the roll rate in early 2025). Answers must show the denominator, or warn when it is small.

@@ -1,8 +1,8 @@
 # MortgageRisk Smart BI — Project Status
 
-Status version: 0.5 (2026-12-24)
+Status version: 0.6 (2026-12-25)
 
-**Current state: Phase 1C VERIFIED; Phase 1D NOT_STARTED.** All four 2025 quarters are loaded into Bronze and Silver with row counts reconciled. No Gold or agent code exists yet.
+**Current state: Phase 1D VERIFIED; Phase 1E NOT_STARTED.** The data platform runs from raw files to a tested Gold star schema and one metrics mart. No performance experiment or agent code exists yet.
 
 ## 1. Budget and phase gates
 
@@ -31,6 +31,8 @@ The total was raised from 35 hours to cover the Neo4j knowledge graph.
 | Silver states what the source says; labels, thresholds (30+, 90+) and metrics belong to Gold | Agreed | Business definitions stay in tested, documented dbt models |
 | Silver and Bronze folders are split by origination quarter, not reporting year | Agreed; to be measured at 1E | Safe vintage-level replay; queries by reporting month read all four folders |
 | Use 2025 originations only, loaded in two batches (Q1–Q2, then Q3–Q4) | Agreed | Focus is data warehouse, BI and AI agent skills, not modeling |
+| Rates exclude rows before the first payment month; payoff rate replaces "ever 90+ by vintage" | Agreed | Short histories make the vintage measure almost all zeros |
+| One mart with additive components instead of three marts | Implemented | It serves all eight metrics and six dimensions; the agent chooses only between mart and fact |
 
 Whether to add more years for performance experiments will be decided at 1E. No benchmark outcome exists yet.
 
@@ -44,7 +46,8 @@ Whether to add more years for performance experiments will be decided at 1E. No 
 | Python | 3.11.18 (virtual environment managed by uv) |
 | Spark | PySpark 4.1.4, local mode; py4j 0.10.9.9 |
 | Docker | 29.10.1 (host), intended for Neo4j |
-| Neo4j, DuckDB, dbt, dbt-duckdb, LangGraph | Not installed for this project |
+| DuckDB, dbt | DuckDB 1.5.6, dbt-core 1.12.8, dbt-duckdb 1.12.0 |
+| Neo4j, LangGraph | Not installed for this project |
 | Official dataset | Freddie Mac Single-Family Loan-Level Dataset |
 | Terms of use | Version effective November 2025 reviewed; local use only, no redistribution of data |
 | Files received | `historical_data_2025.zip`, downloaded 2026-12-23; checksum in the data card |
@@ -55,7 +58,8 @@ Whether to add more years for performance experiments will be decided at 1E. No 
 | Coverage and codes | Reporting months 2025-01 to 2026-06; codes profiled (see data card) |
 | Grain | Verified unique: one row per loan; one row per loan and month |
 | Silver layer | `data/silver/loans` (16 MB) and `data/silver/monthly` (62 MB), by origination quarter |
-| Gold and metric contracts | Pending |
+| Gold layer | `data/warehouse.duckdb` (42 MB): tables `dim_date`, `dim_geography`, `dim_loan`, `state_names` (seed), `mart_monthly_credit_risk` (125,975 rows); views `stg_loans`, `stg_monthly`, `fact_monthly_performance` (read Silver Parquet) |
+| Metric contract | `docs/metric_contract.md` version 1.0, eight metrics |
 | LLM provider and data permissions | Pending Phase 2 |
 
 ## 4. Task tracker
@@ -65,7 +69,7 @@ Whether to add more years for performance experiments will be decided at 1E. No 
 | 1A | Setup, data feasibility, small RDD exercise | 3 | VERIFIED | `requirements.txt`, `exercises/01_rdd_basics.py`, `docs/data_card.md` |
 | 1B | Bronze ingestion, manifest, replay-safe intake | 3.5 | VERIFIED | `src/mortgage_risk/pipeline/` (`schemas.py`, `ingestion.py`, `bronze.py`, `manifest.py`) |
 | 1C | Silver cleaning, joins, windows, temporal features | 4 | VERIFIED | `data_profile.py`, `silver_loans.py`, `silver_monthly.py`, `tests/test_silver_monthly.py` |
-| 1D | dbt-duckdb Gold, marts, tests and docs | 4 | NOT_STARTED | dbt build results, lineage, metric contract |
+| 1D | dbt-duckdb Gold, marts, tests and docs | 4 | VERIFIED | `dbt_project/`, `docs/metric_contract.md` |
 | 1E | Three controlled performance experiments | 4 | NOT_STARTED | Benchmark report with plans and Spark UI evidence |
 | 1F | Phase 1 release review and CV update | 1.5 | NOT_STARTED | README, `docs/cv_phase_1.md` |
 | 2A | Neo4j knowledge graph and metric catalog | 4 | NOT_STARTED | Graph built from dbt metadata and approved metrics |
@@ -90,7 +94,11 @@ States: NOT_STARTED, IN_PROGRESS, BLOCKED, VERIFIED, DEFERRED. Nothing is marked
 | Bronze profile | Key uniqueness, relationships, codes, ranges | Keys unique; 0 orphan rows; 125 loans without monthly rows | VERIFIED |
 | Silver reconciliation | Silver rows versus Bronze manifest, 8 loads | All match | VERIFIED |
 | Silver window logic | `python -m pytest`, synthetic history | 6 passed | VERIFIED |
-| Gold model and agent checks | | Not executed | NOT_STARTED |
+| dbt build on real data | Models, seed and tests | Last reported build: 28 of 28 passed, before dbt registered the two mart `not_null` tests (stale partial parse). `dbt docs generate` then compiled all 30 nodes; both conditions checked by query: 0 nulls | VERIFIED |
+| Mart versus fact | `assert_mart_matches_fact` and eight metrics for 2026-06 | All match | VERIFIED |
+| End-to-end loan count | Active loans in 2026-06 = loans − loans without history − closed loans | 988,682 on both sides | VERIFIED |
+| Lineage | `dbt docs serve` | Graph reviewed: Silver sources to staging, dimension, fact and mart | Reviewed |
+| Agent checks | | Not executed | NOT_STARTED |
 
 Open evidence gap: the Spark execution plan of the Silver jobs has not been captured; planned for 1E.
 
@@ -98,11 +106,11 @@ Observation from Exercise 01 (Spark UI): four jobs; the RDD `reduceByKey` job ha
 
 ## 6. dbt and agent artifacts
 
-None created. Mock-only outcomes will never be reported as live LLM accuracy.
+dbt artifacts (`manifest.json`, `catalog.json`) are generated locally in `dbt_project/target/` (ignored by Git). No agent artifacts. Mock-only outcomes will never be reported as live LLM accuracy.
 
 ## 7. Repository files and publication status
 
-- Files: `.gitignore`, `requirements.txt`, `pytest.ini`, `exercises/01_rdd_basics.py`, `docs/data_card.md`, `src/mortgage_risk/` (package and pipeline modules), `tests/test_silver_monthly.py`, `PROJECT_STATUS.md`.
+- Files: `.gitignore`, `requirements.txt`, `pytest.ini`, `exercises/01_rdd_basics.py`, `docs/data_card.md`, `docs/metric_contract.md`, `src/mortgage_risk/` (package and pipeline modules), `tests/test_silver_monthly.py`, `dbt_project/`, `PROJECT_STATUS.md`.
 - Excluded on purpose: the private project instructions file, the virtual environment, data and secrets.
 - Remote: pushed to GitHub (`HoangQuan2802/mortgage-risk-smart-bi`), intended to stay private until a Phase 1 review.
 
@@ -124,4 +132,4 @@ None created. Mock-only outcomes will never be reported as live LLM accuracy.
 
 ## 10. Exact next step
 
-Phase 1D: install dbt-duckdb, write the metric contract (about six metrics), then build staging models over the Silver Parquet files, the star schema and the marts with tests.
+Phase 1E: three controlled experiments (text versus Parquet, folder layout and pruning, Spark shuffle and join strategy), with execution plans and Spark UI evidence in a benchmark report.
