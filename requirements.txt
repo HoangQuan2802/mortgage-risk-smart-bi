@@ -1,3 +1,5 @@
 # Python 3.11 + Java 17. Versions are pinned so the setup is reproducible.
 # PySpark: distributed data processing engine (runs in local mode in this project).
 pyspark==4.1.4
+# pytest: runs the tests in tests/.
+pytest>=8
